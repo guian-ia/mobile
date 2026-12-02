@@ -1,0 +1,14 @@
+node_modules/
+.next/
+out/
+dist/
+*.db
+*.db-journal
+.env
+.env.local
+coverage/
+*.tsbuildinfo
+mobile/node_modules/
+mobile/.expo/
+mobile/dist/
+mobile/web-build/
