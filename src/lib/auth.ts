@@ -10,6 +10,9 @@ const REFRESH_COOKIE = "cfp_refresh_token";
 const ACCESS_TTL_SECONDS = 60 * 60 * 2; // 2 hours
 const REFRESH_TTL_DAYS = 14;
 
+export type UserRole = "USER" | "SUPER_ADMIN";
+export type UserStatus = "PENDING" | "APPROVED" | "REJECTED" | "SUSPENDED";
+
 function getAccessSecret(): Uint8Array {
   const secret = process.env.JWT_SECRET || "cfp-dev-access-secret-change-in-production-32chars";
   return new TextEncoder().encode(secret);
@@ -37,12 +40,60 @@ export interface SessionUser {
   userId: string;
   email: string;
   name: string;
+  role: UserRole;
+  status: UserStatus;
+}
+
+function normalizeRole(role?: string | null): UserRole {
+  return role === "SUPER_ADMIN" ? "SUPER_ADMIN" : "USER";
+}
+
+function normalizeStatus(status?: string | null): UserStatus {
+  if (
+    status === "APPROVED" ||
+    status === "REJECTED" ||
+    status === "SUSPENDED" ||
+    status === "PENDING"
+  ) {
+    return status;
+  }
+  return "PENDING";
+}
+
+export function isUserAllowedAccess(role: string, status: string): boolean {
+  return role === "SUPER_ADMIN" || status === "APPROVED";
+}
+
+async function resolveActiveUserFromDb(userId: string): Promise<SessionUser | null> {
+  const dbUser = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      role: true,
+      status: true,
+    },
+  });
+
+  if (!dbUser) return null;
+  if (!isUserAllowedAccess(dbUser.role, dbUser.status)) return null;
+
+  return {
+    userId: dbUser.id,
+    email: dbUser.email,
+    name: dbUser.name,
+    role: normalizeRole(dbUser.role),
+    status: normalizeStatus(dbUser.status),
+  };
 }
 
 export async function signAccessToken(payload: SessionUser): Promise<string> {
   return new SignJWT({
     email: payload.email,
     name: payload.name,
+    role: payload.role,
+    status: payload.status,
   })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(payload.userId)
@@ -82,6 +133,8 @@ export async function verifyAccessToken(token: string): Promise<SessionUser | nu
       userId: payload.sub,
       email: payload.email,
       name: payload.name,
+      role: normalizeRole(typeof payload.role === "string" ? payload.role : "USER"),
+      status: normalizeStatus(typeof payload.status === "string" ? payload.status : "APPROVED"),
     };
   } catch {
     return null;
@@ -133,6 +186,7 @@ export async function clearAuthCookies(): Promise<void> {
 
 /**
  * Obtém o usuário autenticado via Authorization Bearer (App Mobile), Access Cookie ou Refresh Token.
+ * Sempre valida no banco se o usuário continua APPROVED (ou SUPER_ADMIN) para revogação imediata.
  */
 export async function getSessionUser(): Promise<SessionUser | null> {
   const headerStore = await headers();
@@ -141,7 +195,9 @@ export async function getSessionUser(): Promise<SessionUser | null> {
     const bearerToken = authHeader.slice(7).trim();
     if (bearerToken) {
       const verifiedBearer = await verifyAccessToken(bearerToken);
-      if (verifiedBearer) return verifiedBearer;
+      if (verifiedBearer) {
+        return resolveActiveUserFromDb(verifiedBearer.userId);
+      }
     }
   }
 
@@ -150,7 +206,9 @@ export async function getSessionUser(): Promise<SessionUser | null> {
 
   if (accessToken) {
     const verified = await verifyAccessToken(accessToken);
-    if (verified) return verified;
+    if (verified) {
+      return resolveActiveUserFromDb(verified.userId);
+    }
   }
 
   const refreshToken = cookieStore.get(REFRESH_COOKIE)?.value;
@@ -169,10 +227,16 @@ export async function getSessionUser(): Promise<SessionUser | null> {
       return null;
     }
 
+    if (!isUserAllowedAccess(stored.user.role, stored.user.status)) {
+      return null;
+    }
+
     return {
       userId: stored.user.id,
       email: stored.user.email,
       name: stored.user.name,
+      role: normalizeRole(stored.user.role),
+      status: normalizeStatus(stored.user.status),
     };
   } catch {
     return null;
@@ -198,6 +262,10 @@ export async function rotateRefreshToken(): Promise<SessionUser | null> {
       return null;
     }
 
+    if (!isUserAllowedAccess(stored.user.role, stored.user.status)) {
+      return null;
+    }
+
     await prisma.refreshToken.update({
       where: { id: stored.id },
       data: { revokedAt: new Date() },
@@ -207,6 +275,8 @@ export async function rotateRefreshToken(): Promise<SessionUser | null> {
       userId: stored.user.id,
       email: stored.user.email,
       name: stored.user.name,
+      role: normalizeRole(stored.user.role),
+      status: normalizeStatus(stored.user.status),
     };
     await setAuthCookies(sessionUser);
     return sessionUser;
@@ -223,10 +293,29 @@ export async function requireAuth(): Promise<
     return {
       user: null,
       errorResponse: NextResponse.json(
-        { error: "Não autenticado. Faça login para continuar." },
+        { error: "Não autenticado ou acesso pendente de aprovação." },
         { status: 401 }
       ),
     };
   }
+  return { user, errorResponse: null };
+}
+
+export async function requireSuperAdmin(): Promise<
+  { user: SessionUser; errorResponse: null } | { user: null; errorResponse: NextResponse }
+> {
+  const { user, errorResponse } = await requireAuth();
+  if (errorResponse) return { user: null, errorResponse };
+
+  if (user.role !== "SUPER_ADMIN") {
+    return {
+      user: null,
+      errorResponse: NextResponse.json(
+        { error: "Acesso restrito ao SuperAdmin do sistema." },
+        { status: 403 }
+      ),
+    };
+  }
+
   return { user, errorResponse: null };
 }

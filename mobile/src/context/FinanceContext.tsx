@@ -1,10 +1,17 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   getActiveLocalUser,
   loadLocalFinancialDataset,
   logoutLocalUser,
+  updateLocalUserRole,
   type MobileUser,
 } from "../db/local-db";
+import {
+  disconnectWebServer,
+  pullFromWebToMobile,
+  pushFromMobileToWeb,
+  verifyOnlineSession,
+} from "../sync/web-sync";
 import { currentYearMonth } from "../lib/date";
 import {
   computeAnnualReport,
@@ -33,6 +40,11 @@ interface FinanceContextValue {
   logout: () => Promise<void>;
   yearMonth: number;
   setYearMonth: (ym: number) => void;
+  hideValues: boolean;
+  toggleHideValues: () => void;
+  pendingUsersCount: number;
+  syncing: boolean;
+  syncWithCloud: () => Promise<void>;
   settings: UserSettingsInput | null;
   categories: CategoryInput[];
   paymentMethods: PaymentMethodInput[];
@@ -52,10 +64,39 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   const [booting, setBooting] = useState(true);
   const [user, setUser] = useState<MobileUser | null>(null);
   const [yearMonth, setYearMonth] = useState<number>(() => currentYearMonth());
+  const [hideValues, setHideValues] = useState(false);
+  const [pendingUsersCount, setPendingUsersCount] = useState(0);
+  const [syncing, setSyncing] = useState(false);
 
   const [dataset, setDataset] = useState<Awaited<
     ReturnType<typeof loadLocalFinancialDataset>
   > | null>(null);
+
+  const pushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const logout = useCallback(async () => {
+    if (pushTimerRef.current) {
+      clearTimeout(pushTimerRef.current);
+      pushTimerRef.current = null;
+    }
+    await Promise.all([logoutLocalUser(), disconnectWebServer()]);
+    setUser(null);
+    setDataset(null);
+    setPendingUsersCount(0);
+  }, []);
+
+  const toggleHideValues = useCallback(() => {
+    setHideValues((prev) => !prev);
+  }, []);
+
+  const scheduleCloudPush = useCallback((userId: string) => {
+    if (pushTimerRef.current) {
+      clearTimeout(pushTimerRef.current);
+    }
+    pushTimerRef.current = setTimeout(() => {
+      pushFromMobileToWeb(userId).catch(() => {});
+    }, 900);
+  }, []);
 
   const refreshData = useCallback(async () => {
     if (!user) {
@@ -64,34 +105,90 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     }
     const loaded = await loadLocalFinancialDataset(user.id);
     setDataset(loaded);
-  }, [user]);
+    // Sincronização silenciosa em segundo plano com a nuvem para manter Web e Mobile alinhados
+    scheduleCloudPush(user.id);
+  }, [user, scheduleCloudPush]);
 
+  const syncWithCloud = useCallback(async () => {
+    if (!user) return;
+    setSyncing(true);
+    try {
+      const session = await verifyOnlineSession();
+      if (session.status === "revoked") {
+        await logout();
+        return;
+      }
+      if (session.status === "ok") {
+        setPendingUsersCount(session.pendingUsersCount);
+        if (session.role !== user.role) {
+          await updateLocalUserRole(user.id, session.role);
+          setUser((prev) => (prev ? { ...prev, role: session.role } : prev));
+        }
+        await pushFromMobileToWeb(user.id).catch(() => {});
+        await pullFromWebToMobile(user.id);
+        const reloaded = await loadLocalFinancialDataset(user.id);
+        setDataset(reloaded);
+      }
+    } finally {
+      setSyncing(false);
+    }
+  }, [user, logout]);
+
+  // Boot inicial: carrega usuário local e valida em segundo plano se continua aprovado
   useEffect(() => {
+    let activeFlag = true;
     (async () => {
       try {
         const active = await getActiveLocalUser();
-        if (active) {
-          setUser(active);
+        if (active && activeFlag) {
           const loaded = await loadLocalFinancialDataset(active.id);
+          setUser(active);
           setDataset(loaded);
+
+          // Verifica status online (revoga imediatamente se SuperAdmin suspendeu)
+          const check = await verifyOnlineSession();
+          if (!activeFlag) return;
+          if (check.status === "revoked") {
+            await Promise.all([logoutLocalUser(), disconnectWebServer()]);
+            setUser(null);
+            setDataset(null);
+            setPendingUsersCount(0);
+          } else if (check.status === "ok") {
+            setPendingUsersCount(check.pendingUsersCount);
+            if (check.role !== active.role) {
+              await updateLocalUserRole(active.id, check.role);
+              setUser({ ...active, role: check.role });
+            }
+            // Puxa atualizações mais recentes da conta
+            pullFromWebToMobile(active.id)
+              .then(() => loadLocalFinancialDataset(active.id))
+              .then((fresh) => {
+                if (activeFlag) setDataset(fresh);
+              })
+              .catch(() => {});
+          }
         }
       } finally {
-        setBooting(false);
+        if (activeFlag) setBooting(false);
       }
     })();
+    return () => {
+      activeFlag = false;
+    };
   }, []);
 
   useEffect(() => {
     if (user) {
-      refreshData();
+      loadLocalFinancialDataset(user.id).then((loaded) => setDataset(loaded));
+      verifyOnlineSession()
+        .then((res) => {
+          if (res.status === "ok") {
+            setPendingUsersCount(res.pendingUsersCount);
+          }
+        })
+        .catch(() => {});
     }
-  }, [user, refreshData]);
-
-  const logout = useCallback(async () => {
-    await logoutLocalUser();
-    setUser(null);
-    setDataset(null);
-  }, []);
+  }, [user]);
 
   const dashboard = useMemo(() => {
     if (!dataset) return null;
@@ -149,6 +246,11 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       logout,
       yearMonth,
       setYearMonth,
+      hideValues,
+      toggleHideValues,
+      pendingUsersCount,
+      syncing,
+      syncWithCloud,
       settings: dataset?.settings ?? null,
       categories: dataset?.categories ?? [],
       paymentMethods: dataset?.paymentMethods ?? [],
@@ -166,6 +268,11 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       user,
       logout,
       yearMonth,
+      hideValues,
+      toggleHideValues,
+      pendingUsersCount,
+      syncing,
+      syncWithCloud,
       dataset,
       effectiveTransactions,
       effectiveRecurring,

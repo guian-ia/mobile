@@ -1,36 +1,47 @@
 import React from "react";
-import { Platform } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
 import { Tabs } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
+import { useFinance } from "../../src/context/FinanceContext";
 import { COLORS } from "../../src/components/ui";
 
 export default function TabsLayout() {
+  const { user, pendingUsersCount } = useFinance();
+  const showAdminDot = user?.role === "SUPER_ADMIN" && pendingUsersCount > 0;
+
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: COLORS.primary,
-        tabBarInactiveTintColor: COLORS.muted,
+        tabBarInactiveTintColor: "#94A3B8",
         tabBarStyle: {
           backgroundColor: COLORS.card,
           borderTopColor: COLORS.border,
-          height: Platform.OS === "ios" ? 86 : 64,
-          paddingBottom: Platform.OS === "ios" ? 26 : 8,
-          paddingTop: 6,
+          borderTopWidth: 1,
+          height: Platform.OS === "ios" ? 88 : 68,
+          paddingBottom: Platform.OS === "ios" ? 26 : 10,
+          paddingTop: 8,
+          elevation: 10,
+          shadowColor: "#0F172A",
+          shadowOpacity: 0.06,
+          shadowRadius: 12,
+          shadowOffset: { width: 0, height: -4 },
         },
         tabBarLabelStyle: {
           fontSize: 11,
           fontWeight: "700",
+          marginTop: 2,
         },
       }}
     >
       <Tabs.Screen
         name="index"
         options={{
-          title: "Painel",
-          tabBarIcon: ({ color, size }) => (
+          title: "Início",
+          tabBarIcon: ({ color, size, focused }) => (
             <Ionicons
-              name="pie-chart-outline"
+              name={focused ? "pie-chart" : "pie-chart-outline"}
               size={size}
               color={typeof color === "string" ? color : COLORS.muted}
             />
@@ -41,12 +52,10 @@ export default function TabsLayout() {
         name="lancamentos"
         options={{
           title: "Lançar",
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons
-              name="swap-horizontal-outline"
-              size={size}
-              color={typeof color === "string" ? color : COLORS.muted}
-            />
+          tabBarIcon: ({ focused }) => (
+            <View style={[styles.centerPill, focused ? styles.centerPillActive : null]}>
+              <Ionicons name="add" size={22} color="#ffffff" />
+            </View>
           ),
         }}
       />
@@ -54,9 +63,9 @@ export default function TabsLayout() {
         name="cartoes"
         options={{
           title: "Cartões",
-          tabBarIcon: ({ color, size }) => (
+          tabBarIcon: ({ color, size, focused }) => (
             <Ionicons
-              name="card-outline"
+              name={focused ? "card" : "card-outline"}
               size={size}
               color={typeof color === "string" ? color : COLORS.muted}
             />
@@ -67,9 +76,9 @@ export default function TabsLayout() {
         name="reserva"
         options={{
           title: "Reserva",
-          tabBarIcon: ({ color, size }) => (
+          tabBarIcon: ({ color, size, focused }) => (
             <Ionicons
-              name="shield-checkmark-outline"
+              name={focused ? "shield-checkmark" : "shield-checkmark-outline"}
               size={size}
               color={typeof color === "string" ? color : COLORS.muted}
             />
@@ -80,15 +89,43 @@ export default function TabsLayout() {
         name="mais"
         options={{
           title: "Mais",
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons
-              name="grid-outline"
-              size={size}
-              color={typeof color === "string" ? color : COLORS.muted}
-            />
+          tabBarIcon: ({ color, size, focused }) => (
+            <View>
+              <Ionicons
+                name={focused ? "grid" : "grid-outline"}
+                size={size}
+                color={typeof color === "string" ? color : COLORS.muted}
+              />
+              {showAdminDot ? <View style={styles.badgeDot} /> : null}
+            </View>
           ),
         }}
       />
     </Tabs>
   );
 }
+
+const styles = StyleSheet.create({
+  centerPill: {
+    width: 38,
+    height: 30,
+    borderRadius: 12,
+    backgroundColor: COLORS.primary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  centerPillActive: {
+    backgroundColor: COLORS.primaryDark,
+  },
+  badgeDot: {
+    position: "absolute",
+    top: -2,
+    right: -4,
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+    backgroundColor: "#F59E0B",
+    borderWidth: 1.5,
+    borderColor: "#FFFFFF",
+  },
+});

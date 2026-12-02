@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { hashPassword, verifyPassword } from "./auth";
+import { hashPassword, isUserAllowedAccess, verifyPassword } from "./auth";
 import { toUTCDate } from "./date";
 import { calculateCreditCardCompetence } from "./finance-engine";
 import {
@@ -190,5 +190,55 @@ describe("Integração End-to-End com SQLite + Prisma", () => {
     expect(dashB.summary.totalIncome).toBe(0);
     expect(dashB.summary.totalExpense).toBe(0);
     expect(dashB.creditCardInvoices).toHaveLength(0);
+  });
+
+  it("valida fluxo de SuperAdmin, aprovação de cadastro e bloqueio de usuários pendentes/suspensos", async () => {
+    const suffix = `${Date.now()}_${Math.floor(Math.random() * 10000)}`;
+    const hash = await hashPassword("AdminPass123!");
+
+    const admin = await prisma.user.create({
+      data: {
+        name: "Super Admin",
+        email: `admin_${suffix}@test.local`,
+        passwordHash: hash,
+        role: "SUPER_ADMIN",
+        status: "APPROVED",
+        approvedAt: new Date(),
+      },
+    });
+    const pendingUser = await prisma.user.create({
+      data: {
+        name: "Novo Usuário",
+        email: `pending_${suffix}@test.local`,
+        passwordHash: hash,
+      },
+    });
+    createdUserIds.push(admin.id, pendingUser.id);
+
+    // Novo usuário nasce USER + PENDING e NÃO tem permissão de acesso
+    expect(pendingUser.role).toBe("USER");
+    expect(pendingUser.status).toBe("PENDING");
+    expect(isUserAllowedAccess(pendingUser.role, pendingUser.status)).toBe(false);
+    expect(isUserAllowedAccess(admin.role, admin.status)).toBe(true);
+
+    // SuperAdmin aprova o usuário
+    const approved = await prisma.user.update({
+      where: { id: pendingUser.id },
+      data: {
+        status: "APPROVED",
+        approvedAt: new Date(),
+        approvedById: admin.id,
+      },
+    });
+    expect(approved.status).toBe("APPROVED");
+    expect(approved.approvedById).toBe(admin.id);
+    expect(isUserAllowedAccess(approved.role, approved.status)).toBe(true);
+
+    // SuperAdmin suspende o usuário -> acesso bloqueado imediatamente
+    const suspended = await prisma.user.update({
+      where: { id: pendingUser.id },
+      data: { status: "SUSPENDED" },
+    });
+    expect(isUserAllowedAccess(suspended.role, suspended.status)).toBe(false);
   });
 });

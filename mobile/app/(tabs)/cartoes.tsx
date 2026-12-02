@@ -14,8 +14,20 @@ import {
 import { formatDateBR, formatYearMonthSlash } from "../../src/lib/date";
 import { formatBRL } from "../../src/lib/money";
 
+const CARD_THEMES = ["#0F172A", "#064E3B", "#1E1B4B", "#3B0764"];
+
 export default function CartoesMobileScreen() {
-  const { user, yearMonth, setYearMonth, paymentMethods, dashboard, refreshData } = useFinance();
+  const {
+    user,
+    yearMonth,
+    setYearMonth,
+    paymentMethods,
+    dashboard,
+    refreshData,
+    hideValues,
+  } = useFinance();
+
+  const money = (value: number) => (hideValues ? "R$ •••••" : formatBRL(value));
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
@@ -70,8 +82,14 @@ export default function CartoesMobileScreen() {
   return (
     <ScreenContainer>
       <View style={styles.topRow}>
-        <Text style={styles.screenTitle}>Cartões e Faturas</Text>
-        <Pressable onPress={openNew} style={styles.addBtn}>
+        <View>
+          <Text style={styles.screenTitle}>Cartões e Faturas</Text>
+          <Text style={styles.screenSub}>Ciclo automático por fechamento</Text>
+        </View>
+        <Pressable
+          onPress={openNew}
+          style={({ pressed }) => [styles.addBtn, pressed ? { opacity: 0.8 } : null]}
+        >
           <Ionicons name="add" size={20} color="#fff" />
           <Text style={styles.addBtnText}>Cartão</Text>
         </Pressable>
@@ -80,64 +98,86 @@ export default function CartoesMobileScreen() {
       <MonthSelectorBar yearMonth={yearMonth} onChange={setYearMonth} />
 
       <View style={styles.banner}>
-        <Text style={styles.bannerLabel}>
-          Total Faturas em {formatYearMonthSlash(yearMonth)}
-        </Text>
-        <Text style={styles.bannerVal}>{formatBRL(totalInvoices)}</Text>
+        <View style={styles.bannerTop}>
+          <Text style={styles.bannerLabel}>
+            Total em Faturas • {formatYearMonthSlash(yearMonth)}
+          </Text>
+          <Ionicons name="card" size={20} color="#6ee7b7" />
+        </View>
+        <Text style={styles.bannerVal}>{money(totalInvoices)}</Text>
       </View>
 
       {cards.length === 0 ? (
         <Card>
           <Text style={styles.empty}>
             Cadastre seus cartões informando dia de fechamento e vencimento para cálculo automático
-            de cada fatura (RN01).
+            de cada fatura.
           </Text>
         </Card>
       ) : (
-        cards.map((card) => {
+        cards.map((card, idx) => {
           const inv = invoices.find((i) => i.paymentMethodId === card.id);
+          const cardBg = CARD_THEMES[idx % CARD_THEMES.length];
+
           return (
-            <Card key={card.id}>
-              <View style={styles.cardHeader}>
-                <View style={styles.flex1}>
-                  <Text style={styles.cardName}>{card.name}</Text>
-                  <Text style={styles.cardSub}>
-                    {card.closingDay && card.dueDay
-                      ? `Fecha dia ${card.closingDay} • Vence dia ${card.dueDay}`
-                      : "Sem fechamento configurado"}
-                  </Text>
+            <View key={card.id} style={styles.cardBlock}>
+              {/* Stylized Virtual Card Face */}
+              <View style={[styles.virtualCard, { backgroundColor: cardBg }]}>
+                <View style={styles.cardTopRow}>
+                  <View style={styles.chipBox}>
+                    <View style={styles.chipInner} />
+                  </View>
+                  <View style={styles.cardTopActions}>
+                    <Ionicons name="wifi" size={16} color="rgba(255,255,255,0.65)" />
+                    <Pressable onPress={() => openEdit(card)} style={styles.editHit}>
+                      <Ionicons name="create-outline" size={18} color="#ffffff" />
+                    </Pressable>
+                  </View>
                 </View>
-                <Pressable onPress={() => openEdit(card)} style={styles.editHit}>
-                  <Ionicons name="create-outline" size={20} color={COLORS.muted} />
-                </Pressable>
+
+                <Text style={styles.virtualName}>{card.name}</Text>
+
+                <View style={styles.virtualBottom}>
+                  <View>
+                    <Text style={styles.virtualMetaLabel}>
+                      {card.closingDay && card.dueDay
+                        ? `Fecha dia ${card.closingDay} • Vence dia ${card.dueDay}`
+                        : "Sem fechamento configurado"}
+                    </Text>
+                    <Text style={styles.virtualDue}>
+                      {inv
+                        ? `Fatura ${formatYearMonthSlash(yearMonth)} • venc. ${formatDateBR(inv.dueDate)}`
+                        : `Fatura ${formatYearMonthSlash(yearMonth)}`}
+                    </Text>
+                  </View>
+                  <Text style={styles.virtualAmount}>{money(inv?.totalAmount ?? 0)}</Text>
+                </View>
               </View>
 
-              <View style={styles.invBox}>
-                <Text style={styles.invLabel}>
-                  Fatura {formatYearMonthSlash(yearMonth)}
-                  {inv ? ` (venc. ${formatDateBR(inv.dueDate)})` : ""}
-                </Text>
-                <Text style={styles.invAmount}>{formatBRL(inv?.totalAmount ?? 0)}</Text>
-              </View>
-
-              {inv && inv.items.length > 0 ? (
-                <View style={styles.itemsList}>
-                  {inv.items.map((it) => (
-                    <View key={it.id} style={styles.itemRow}>
-                      <View style={styles.flex1}>
-                        <Text style={styles.itemDesc}>{it.description}</Text>
-                        <Text style={styles.itemSub}>
-                          {formatDateBR(it.transactionDate)} • {it.categoryName}
-                        </Text>
+              {/* Invoice Items */}
+              <Card style={styles.itemsCard}>
+                {inv && inv.items.length > 0 ? (
+                  <View style={styles.itemsList}>
+                    {inv.items.map((it, i) => (
+                      <View
+                        key={it.id}
+                        style={[styles.itemRow, i === 0 ? { borderTopWidth: 0, paddingTop: 0 } : null]}
+                      >
+                        <View style={styles.flex1}>
+                          <Text style={styles.itemDesc}>{it.description}</Text>
+                          <Text style={styles.itemSub}>
+                            {formatDateBR(it.transactionDate)} • {it.categoryName}
+                          </Text>
+                        </View>
+                        <Text style={styles.itemVal}>{money(it.amount)}</Text>
                       </View>
-                      <Text style={styles.itemVal}>{formatBRL(it.amount)}</Text>
-                    </View>
-                  ))}
-                </View>
-              ) : (
-                <Text style={styles.noItems}>Sem lançamentos nesta fatura.</Text>
-              )}
-            </Card>
+                    ))}
+                  </View>
+                ) : (
+                  <Text style={styles.noItems}>Sem lançamentos nesta fatura.</Text>
+                )}
+              </Card>
+            </View>
           );
         })
       )}
@@ -178,8 +218,8 @@ export default function CartoesMobileScreen() {
         </View>
 
         <Text style={styles.rnNote}>
-          RN01: Compras no dia do fechamento ou após entram no próximo ciclo. Se vencimento ≤
-          fechamento, o vencimento ocorre no mês seguinte.
+          Compras no dia do fechamento ou após entram no próximo ciclo. Se vencimento ≤ fechamento,
+          o vencimento ocorre no mês seguinte.
         </Text>
 
         <PrimaryButton label="Salvar Cartão" onPress={handleSave} />
@@ -191,6 +231,7 @@ export default function CartoesMobileScreen() {
 const styles = StyleSheet.create({
   topRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   screenTitle: { fontSize: 22, fontWeight: "800", color: COLORS.text },
+  screenSub: { fontSize: 12, color: COLORS.muted, marginTop: 1 },
   addBtn: {
     flexDirection: "row",
     alignItems: "center",
@@ -198,34 +239,66 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primary,
     minHeight: 44,
     paddingHorizontal: 14,
-    borderRadius: 12,
+    borderRadius: 14,
   },
-  addBtnText: { color: "#fff", fontWeight: "700", fontSize: 13 },
+  addBtnText: { color: "#fff", fontWeight: "800", fontSize: 13 },
   banner: {
-    backgroundColor: "#0f172a",
-    borderRadius: 18,
+    backgroundColor: COLORS.primaryDark,
+    borderRadius: 22,
     padding: 18,
   },
-  bannerLabel: { fontSize: 12, color: "#94a3b8", fontWeight: "600" },
-  bannerVal: { fontSize: 28, fontWeight: "800", color: "#fff", marginTop: 4 },
+  bannerTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  bannerLabel: { fontSize: 12, color: "#a7f3d0", fontWeight: "700" },
+  bannerVal: { fontSize: 30, fontWeight: "800", color: "#fff", marginTop: 6 },
   empty: { fontSize: 13, color: COLORS.muted, lineHeight: 19 },
-  cardHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  flex1: { flex: 1 },
-  cardName: { fontSize: 16, fontWeight: "800", color: COLORS.text },
-  cardSub: { fontSize: 12, color: COLORS.muted, marginTop: 2 },
-  editHit: { minWidth: 42, minHeight: 42, alignItems: "center", justifyContent: "center" },
-  invBox: {
-    marginTop: 12,
-    backgroundColor: "#f8fafc",
-    borderRadius: 12,
-    padding: 12,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
+  cardBlock: { gap: 8 },
+  virtualCard: {
+    borderRadius: 22,
+    padding: 18,
+    gap: 14,
+    shadowColor: "#0F172A",
+    shadowOpacity: 0.16,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 5 },
+    elevation: 5,
   },
-  invLabel: { fontSize: 12, color: COLORS.muted, fontWeight: "600" },
-  invAmount: { fontSize: 17, fontWeight: "800", color: COLORS.text },
-  itemsList: { marginTop: 10, gap: 8 },
+  cardTopRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  chipBox: {
+    width: 36,
+    height: 26,
+    borderRadius: 6,
+    backgroundColor: "#FCD34D",
+    padding: 4,
+    justifyContent: "center",
+  },
+  chipInner: {
+    flex: 1,
+    borderRadius: 3,
+    borderWidth: 1,
+    borderColor: "rgba(120,53,15,0.45)",
+  },
+  cardTopActions: { flexDirection: "row", alignItems: "center", gap: 8 },
+  editHit: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: "rgba(255,255,255,0.14)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  virtualName: { fontSize: 18, fontWeight: "800", color: "#ffffff", letterSpacing: 0.2 },
+  virtualBottom: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    justifyContent: "space-between",
+    gap: 10,
+  },
+  virtualMetaLabel: { fontSize: 11, color: "rgba(255,255,255,0.75)", fontWeight: "600" },
+  virtualDue: { fontSize: 11, color: "#a7f3d0", marginTop: 2, fontWeight: "700" },
+  virtualAmount: { fontSize: 21, fontWeight: "800", color: "#ffffff" },
+  itemsCard: { paddingVertical: 12 },
+  flex1: { flex: 1 },
+  itemsList: { gap: 8 },
   itemRow: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -234,10 +307,10 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: "#f1f5f9",
   },
-  itemDesc: { fontSize: 13, fontWeight: "600", color: COLORS.text },
-  itemSub: { fontSize: 11, color: COLORS.muted },
-  itemVal: { fontSize: 13, fontWeight: "700", color: COLORS.text },
-  noItems: { fontSize: 12, color: COLORS.muted, marginTop: 10 },
+  itemDesc: { fontSize: 13, fontWeight: "700", color: COLORS.text },
+  itemSub: { fontSize: 11, color: COLORS.muted, marginTop: 1 },
+  itemVal: { fontSize: 13, fontWeight: "800", color: COLORS.text },
+  noItems: { fontSize: 12, color: COLORS.muted, textAlign: "center", paddingVertical: 4 },
   err: { color: COLORS.expense, fontSize: 13, fontWeight: "600" },
   label: { fontSize: 13, fontWeight: "700", color: COLORS.text },
   input: {

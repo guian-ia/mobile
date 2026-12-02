@@ -6,12 +6,18 @@ export async function GET() {
   const { user, errorResponse } = await requireAuth();
   if (errorResponse) return errorResponse;
 
-  const settings = await prisma.userSettings.findUnique({
-    where: { userId: user.userId },
-  });
+  const [settings, pendingUsersCount] = await Promise.all([
+    prisma.userSettings.findUnique({
+      where: { userId: user.userId },
+    }),
+    user.role === "SUPER_ADMIN"
+      ? prisma.user.count({ where: { status: "PENDING" } })
+      : Promise.resolve(0),
+  ]);
 
   return NextResponse.json({
     user,
+    pendingUsersCount,
     settings: settings
       ? {
           monthlyIncomeEstimate: Number(settings.monthlyIncomeEstimate),

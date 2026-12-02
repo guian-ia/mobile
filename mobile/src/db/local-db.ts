@@ -67,6 +67,7 @@ export function getDb(): Promise<SQLite.SQLiteDatabase> {
           name TEXT NOT NULL,
           email TEXT NOT NULL UNIQUE,
           password_hash TEXT NOT NULL,
+          role TEXT NOT NULL DEFAULT 'USER',
           created_at TEXT NOT NULL
         );
 
@@ -167,6 +168,10 @@ export function getDb(): Promise<SQLite.SQLiteDatabase> {
         CREATE INDEX IF NOT EXISTS idx_tx_user_comp ON transactions(user_id, competence_year_month);
         CREATE INDEX IF NOT EXISTS idx_tx_user_date ON transactions(user_id, transaction_date);
       `);
+      const userCols = await db.getAllAsync<{ name: string }>("PRAGMA table_info(users)");
+      if (!userCols.some((c) => c.name === "role")) {
+        await db.execAsync("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'USER'");
+      }
       return db;
     })();
   }
@@ -220,25 +225,100 @@ export const DEFAULT_PAYMENT_METHODS = [
   { name: "Transferência", isCreditCard: false, closingDay: null, dueDay: null },
 ] as const;
 
+export type MobileUserRole = "USER" | "SUPER_ADMIN";
+
 export interface MobileUser {
   id: string;
   name: string;
   email: string;
+  role: MobileUserRole;
+}
+
+function normalizeRole(role?: string | null): MobileUserRole {
+  return role === "SUPER_ADMIN" ? "SUPER_ADMIN" : "USER";
 }
 
 export async function getActiveLocalUser(): Promise<MobileUser | null> {
   const userId = await secureGet(ACTIVE_USER_KEY);
   if (!userId) return null;
   const db = await getDb();
-  const row = await db.getFirstAsync<MobileUser>(
-    "SELECT id, name, email FROM users WHERE id = ?",
-    [userId]
-  );
-  return row ?? null;
+  const row = await db.getFirstAsync<{
+    id: string;
+    name: string;
+    email: string;
+    role: string | null;
+  }>("SELECT id, name, email, role FROM users WHERE id = ?", [userId]);
+  if (!row) return null;
+  return {
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    role: normalizeRole(row.role),
+  };
 }
 
 export async function logoutLocalUser(): Promise<void> {
   await secureDelete(ACTIVE_USER_KEY);
+}
+
+/**
+ * Garante que o usuário autenticado no servidor exista no SQLite local com o MESMO id
+ * para isolamento estrito por conta e sincronização limpa.
+ */
+export async function upsertSyncedLocalUser(params: {
+  id: string;
+  name: string;
+  email: string;
+  role: MobileUserRole;
+}): Promise<MobileUser> {
+  const db = await getDb();
+  const cleanEmail = params.email.trim().toLowerCase();
+  const cleanName = params.name.trim();
+  const role = normalizeRole(params.role);
+
+  const byId = await db.getFirstAsync<{ id: string }>("SELECT id FROM users WHERE id = ?", [
+    params.id,
+  ]);
+
+  if (byId) {
+    await db.runAsync("UPDATE users SET name = ?, email = ?, role = ? WHERE id = ?", [
+      cleanName,
+      cleanEmail,
+      role,
+      params.id,
+    ]);
+  } else {
+    // Se havia conta antiga offline com o mesmo e-mail e id diferente, substitui para manter id canônico do servidor
+    const byEmail = await db.getFirstAsync<{ id: string }>(
+      "SELECT id FROM users WHERE email = ?",
+      [cleanEmail]
+    );
+    if (byEmail && byEmail.id !== params.id) {
+      await db.runAsync("DELETE FROM users WHERE id = ?", [byEmail.id]);
+    }
+
+    await db.runAsync(
+      "INSERT INTO users (id, name, email, password_hash, role, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+      [params.id, cleanName, cleanEmail, "cloud_auth", role, new Date().toISOString()]
+    );
+
+    await db.runAsync(
+      `INSERT OR IGNORE INTO user_settings (
+        user_id, monthly_income_estimate, monthly_savings_goal, savings_goal_type,
+        budget_mode, initial_emergency_fund, emergency_fund_months, warning_threshold_pct,
+        onboarding_completed, has_real_data
+      ) VALUES (?, '0.00', '15.00', 'PERCENT', 'BILLS_FIRST', '0.00', 6, '0.85', 1, 0)`,
+      [params.id]
+    );
+  }
+
+  await secureSet(ACTIVE_USER_KEY, params.id);
+  return { id: params.id, name: cleanName, email: cleanEmail, role };
+}
+
+export async function updateLocalUserRole(userId: string, role: MobileUserRole): Promise<void> {
+  const db = await getDb();
+  await db.runAsync("UPDATE users SET role = ? WHERE id = ?", [normalizeRole(role), userId]);
 }
 
 export async function registerLocalUser(params: {
@@ -304,7 +384,7 @@ export async function registerLocalUser(params: {
   }
 
   await secureSet(ACTIVE_USER_KEY, userId);
-  return { id: userId, name: params.name.trim(), email: cleanEmail };
+  return { id: userId, name: params.name.trim(), email: cleanEmail, role: "USER" };
 }
 
 export async function loginLocalUser(email: string, password: string): Promise<MobileUser> {
@@ -315,14 +395,15 @@ export async function loginLocalUser(email: string, password: string): Promise<M
     name: string;
     email: string;
     password_hash: string;
-  }>("SELECT id, name, email, password_hash FROM users WHERE email = ?", [cleanEmail]);
+    role: string | null;
+  }>("SELECT id, name, email, password_hash, role FROM users WHERE email = ?", [cleanEmail]);
 
   if (!row || row.password_hash !== hashPasswordLocal(cleanEmail, password)) {
     throw new Error("E-mail ou senha incorretos.");
   }
 
   await secureSet(ACTIVE_USER_KEY, row.id);
-  return { id: row.id, name: row.name, email: row.email };
+  return { id: row.id, name: row.name, email: row.email, role: normalizeRole(row.role) };
 }
 
 export async function seedDemoDataMobile(userId: string): Promise<void> {

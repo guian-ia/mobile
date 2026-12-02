@@ -36,19 +36,20 @@ function RootNavigator() {
         screenOptions={{
           headerStyle: { backgroundColor: COLORS.card },
           headerTintColor: COLORS.text,
-          headerTitleStyle: { fontWeight: "700", fontSize: 16 },
+          headerTitleStyle: { fontWeight: "800", fontSize: 16 },
           headerShadowVisible: false,
         }}
       >
         <Stack.Screen name="login" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="admin" options={{ title: "SuperAdmin • Aprovações" }} />
         <Stack.Screen name="fixos" options={{ title: "Fixos (Recorrências)" }} />
         <Stack.Screen name="parcelamentos" options={{ title: "Parcelamentos" }} />
         <Stack.Screen name="metas" options={{ title: "Metas e Orçamento" }} />
         <Stack.Screen name="relatorios" options={{ title: "Relatório Anual" }} />
         <Stack.Screen name="cadastros" options={{ title: "Categorias e Meios" }} />
         <Stack.Screen name="arquivos" options={{ title: "Importar / Exportar" }} />
-        <Stack.Screen name="sincronizar" options={{ title: "Sincronizar com Web" }} />
+        <Stack.Screen name="sincronizar" options={{ title: "Sincronizar com Nuvem" }} />
       </Stack>
       <OnboardingSheet />
     </>

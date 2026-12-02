@@ -11,64 +11,129 @@ const MENU_ITEMS = [
     title: "Fixos (Recorrências Mensais)",
     sub: "Salário, aluguel, assinaturas e contas fixas",
     icon: "repeat-outline" as const,
+    bg: "#ECFDF5",
+    fg: "#0F766E",
   },
   {
     href: "/parcelamentos",
     title: "Parcelamentos e Financiamentos",
-    sub: "Saldo devedor, parcelas restantes e previsão de quitação",
+    sub: "Saldo devedor, parcelas restantes e quitação",
     icon: "layers-outline" as const,
+    bg: "#EEF2FF",
+    fg: "#4338CA",
   },
   {
     href: "/metas",
     title: "Motor de Metas e Orçamento",
     sub: "Modos Contas primeiro / Reserva primeiro e alerta 85%",
     icon: "options-outline" as const,
+    bg: "#FEF3C7",
+    fg: "#B45309",
   },
   {
     href: "/relatorios",
     title: "Relatório Anual (12 Meses)",
-    sub: "Matriz Jan–Dez de receitas, despesas, categorias e reserva",
+    sub: "Visão Jan–Dez de receitas, despesas e reserva",
     icon: "bar-chart-outline" as const,
+    bg: "#E0F2FE",
+    fg: "#0369A1",
   },
   {
     href: "/cadastros",
     title: "Categorias e Meios de Pagamento",
-    sub: "Personalize categorias, pesos sugeridos e dados de exemplo",
+    sub: "Personalize categorias, cores e dados de exemplo",
     icon: "settings-outline" as const,
+    bg: "#F1F5F9",
+    fg: "#334155",
   },
   {
     href: "/arquivos",
     title: "Importar OFX/CSV e Exportar CSV",
     sub: "Importe extratos bancários e compartilhe planilhas",
     icon: "document-text-outline" as const,
+    bg: "#FDF2F8",
+    fg: "#BE185D",
   },
   {
     href: "/sincronizar",
-    title: "Sincronizar com a Plataforma Web",
-    sub: "Conecte opcionalmente ao servidor Next.js para enviar/baixar dados",
-    icon: "cloud-upload-outline" as const,
+    title: "Sincronização com a Nuvem",
+    sub: "Gerenciar conexão e sincronizar com a versão Web",
+    icon: "cloud-done-outline" as const,
+    bg: "#ECFEFF",
+    fg: "#0E7490",
   },
 ];
 
 export default function MaisMobileScreen() {
   const router = useRouter();
-  const { user, logout } = useFinance();
+  const { user, logout, pendingUsersCount, syncing, syncWithCloud } = useFinance();
+  const isSuperAdmin = user?.role === "SUPER_ADMIN";
 
   return (
     <ScreenContainer>
-      <Text style={styles.screenTitle}>Mais Módulos</Text>
+      <Text style={styles.screenTitle}>Menu e Conta</Text>
 
       {user ? (
-        <Card style={styles.profileCard}>
+        <View style={styles.profileBanner}>
           <View style={styles.avatar}>
-            <Text style={styles.avatarLetter}>{user.name.charAt(0).toUpperCase()}</Text>
+            <Text style={styles.avatarLetter}>{user.name.slice(0, 2).toUpperCase()}</Text>
           </View>
           <View style={styles.flex1}>
-            <Text style={styles.userName}>{user.name}</Text>
-            <Text style={styles.userEmail}>{user.email}</Text>
-            <Text style={styles.badgeLocal}>Banco SQLite Local Ativo (Offline-First)</Text>
+            <View style={styles.nameRow}>
+              <Text style={styles.userName} numberOfLines={1}>
+                {user.name}
+              </Text>
+              <View style={[styles.rolePill, isSuperAdmin ? styles.roleAdmin : styles.roleUser]}>
+                <Text
+                  style={[
+                    styles.rolePillText,
+                    isSuperAdmin ? { color: "#78350F" } : { color: "#D1FAE5" },
+                  ]}
+                >
+                  {isSuperAdmin ? "SUPERADMIN" : "CONTA PRIVADA"}
+                </Text>
+              </View>
+            </View>
+            <Text style={styles.userEmail} numberOfLines={1}>
+              {user.email}
+            </Text>
+            <Pressable
+              onPress={() => syncWithCloud()}
+              disabled={syncing}
+              style={styles.syncChip}
+            >
+              <Ionicons name="sync" size={13} color="#6ee7b7" />
+              <Text style={styles.syncChipText}>
+                {syncing ? "Sincronizando..." : "Sincronizar agora com a nuvem"}
+              </Text>
+            </Pressable>
           </View>
-        </Card>
+        </View>
+      ) : null}
+
+      {/* SuperAdmin Exclusive Entry */}
+      {isSuperAdmin ? (
+        <Pressable
+          onPress={() => router.push("/admin")}
+          style={({ pressed }) => [styles.adminCard, pressed ? { opacity: 0.85 } : null]}
+        >
+          <View style={styles.adminIcon}>
+            <Ionicons name="shield-checkmark" size={24} color="#92400E" />
+          </View>
+          <View style={styles.flex1}>
+            <Text style={styles.adminTitle}>Painel SuperAdmin • Aprovações</Text>
+            <Text style={styles.adminSub}>
+              Aprovar, recusar ou suspender acessos de novos usuários
+            </Text>
+          </View>
+          {pendingUsersCount > 0 ? (
+            <View style={styles.pendingPill}>
+              <Text style={styles.pendingPillText}>{pendingUsersCount}</Text>
+            </View>
+          ) : (
+            <Ionicons name="chevron-forward" size={18} color="#92400E" />
+          )}
+        </Pressable>
       ) : null}
 
       <View style={styles.menuGroup}>
@@ -78,26 +143,38 @@ export default function MaisMobileScreen() {
             onPress={() => router.push(item.href as never)}
             style={({ pressed }) => [styles.menuRow, pressed ? { opacity: 0.78 } : null]}
           >
-            <View style={styles.iconWrap}>
-              <Ionicons name={item.icon} size={22} color={COLORS.primary} />
+            <View style={[styles.iconWrap, { backgroundColor: item.bg }]}>
+              <Ionicons name={item.icon} size={21} color={item.fg} />
             </View>
             <View style={styles.flex1}>
               <Text style={styles.menuTitle}>{item.title}</Text>
               <Text style={styles.menuSub}>{item.sub}</Text>
             </View>
-            <Ionicons name="chevron-forward" size={18} color={COLORS.muted} />
+            <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
           </Pressable>
         ))}
       </View>
 
+      <Card style={styles.privacyCard}>
+        <Ionicons name="lock-closed" size={16} color={COLORS.primary} />
+        <Text style={styles.privacyText}>
+          Privacidade garantida: seus lançamentos e saldos são isolados exclusivamente para sua
+          conta.
+        </Text>
+      </Card>
+
       <PrimaryButton
-        label="Sair desta Conta no Aparelho"
+        label="Sair da Conta"
         variant="danger"
         onPress={() => {
-          Alert.alert("Sair", "Deseja desconectar a sessão atual? Seus dados locais continuarão salvos.", [
-            { text: "Cancelar", style: "cancel" },
-            { text: "Sair", style: "destructive", onPress: logout },
-          ]);
+          Alert.alert(
+            "Sair da conta",
+            "Deseja encerrar a sessão atual neste aparelho?",
+            [
+              { text: "Cancelar", style: "cancel" },
+              { text: "Sair", style: "destructive", onPress: logout },
+            ]
+          );
         }}
       />
     </ScreenContainer>
@@ -106,25 +183,73 @@ export default function MaisMobileScreen() {
 
 const styles = StyleSheet.create({
   screenTitle: { fontSize: 22, fontWeight: "800", color: COLORS.text },
-  profileCard: { flexDirection: "row", alignItems: "center", gap: 12 },
-  avatar: {
-    width: 48,
-    height: 48,
+  profileBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    backgroundColor: COLORS.primaryDark,
     borderRadius: 24,
-    backgroundColor: COLORS.primary,
+    padding: 18,
+  },
+  avatar: {
+    width: 52,
+    height: 52,
+    borderRadius: 18,
+    backgroundColor: "rgba(255,255,255,0.14)",
     alignItems: "center",
     justifyContent: "center",
   },
-  avatarLetter: { color: "#fff", fontSize: 20, fontWeight: "800" },
+  avatarLetter: { color: "#6ee7b7", fontSize: 18, fontWeight: "800" },
   flex1: { flex: 1 },
-  userName: { fontSize: 16, fontWeight: "700", color: COLORS.text },
-  userEmail: { fontSize: 12, color: COLORS.muted },
-  badgeLocal: {
-    fontSize: 11,
-    color: COLORS.primary,
-    fontWeight: "700",
-    marginTop: 3,
+  nameRow: { flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" },
+  userName: { fontSize: 16, fontWeight: "800", color: "#ffffff" },
+  rolePill: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6 },
+  roleAdmin: { backgroundColor: "#FCD34D" },
+  roleUser: { backgroundColor: "rgba(16,185,129,0.28)" },
+  rolePillText: { fontSize: 9, fontWeight: "800", letterSpacing: 0.4 },
+  userEmail: { fontSize: 12, color: "rgba(209,250,229,0.8)", marginTop: 2 },
+  syncChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    marginTop: 8,
+    alignSelf: "flex-start",
+    backgroundColor: "rgba(255,255,255,0.1)",
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
   },
+  syncChipText: { fontSize: 11, fontWeight: "700", color: "#a7f3d0" },
+  adminCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: "#FEF3C7",
+    borderRadius: 20,
+    padding: 16,
+    borderWidth: 1.5,
+    borderColor: "#F59E0B",
+  },
+  adminIcon: {
+    width: 46,
+    height: 46,
+    borderRadius: 14,
+    backgroundColor: "#FDE68A",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  adminTitle: { fontSize: 14, fontWeight: "800", color: "#78350F" },
+  adminSub: { fontSize: 12, color: "#92400E", marginTop: 2 },
+  pendingPill: {
+    minWidth: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: "#D97706",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 8,
+  },
+  pendingPillText: { color: "#ffffff", fontSize: 12, fontWeight: "800" },
   menuGroup: { gap: 10 },
   menuRow: {
     flexDirection: "row",
@@ -132,19 +257,37 @@ const styles = StyleSheet.create({
     gap: 12,
     backgroundColor: COLORS.card,
     padding: 14,
-    borderRadius: 16,
+    borderRadius: 18,
     borderWidth: 1,
     borderColor: COLORS.border,
     minHeight: 68,
+    shadowColor: "#0F172A",
+    shadowOpacity: 0.03,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 1,
   },
   iconWrap: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
-    backgroundColor: COLORS.primaryLight,
+    width: 44,
+    height: 44,
+    borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
   },
-  menuTitle: { fontSize: 14, fontWeight: "700", color: COLORS.text },
+  menuTitle: { fontSize: 14, fontWeight: "800", color: COLORS.text },
   menuSub: { fontSize: 12, color: COLORS.muted, marginTop: 2 },
+  privacyCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    backgroundColor: COLORS.primaryLight,
+    borderColor: "#a7f3d0",
+  },
+  privacyText: {
+    flex: 1,
+    fontSize: 12,
+    color: COLORS.primaryDark,
+    lineHeight: 17,
+    fontWeight: "600",
+  },
 });

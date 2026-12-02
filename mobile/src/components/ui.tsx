@@ -17,22 +17,23 @@ import type { BudgetStatus, CategoryType } from "../lib/types";
 import { CATEGORY_TYPE_LABELS } from "../lib/types";
 
 export const COLORS = {
-  bg: "#f8fafc",
-  card: "#ffffff",
-  border: "#e2e8f0",
-  text: "#0f172a",
-  muted: "#64748b",
-  primary: "#0f766e",
-  primaryDark: "#115e59",
-  primaryLight: "#f0fdfa",
-  income: "#15803d",
-  incomeBg: "#dcfce7",
-  expense: "#be123c",
-  expenseBg: "#ffe4e6",
-  warning: "#b45309",
-  warningBg: "#fef3c7",
-  info: "#0369a1",
-  infoBg: "#e0f2fe",
+  bg: "#F4F7F9",
+  card: "#FFFFFF",
+  border: "#E6ECF1",
+  text: "#0F172A",
+  muted: "#64748B",
+  primary: "#0F766E",
+  primaryDark: "#042F2E",
+  primaryMid: "#065F46",
+  primaryLight: "#ECFDF5",
+  income: "#059669",
+  incomeBg: "#DCFCE7",
+  expense: "#E11D48",
+  expenseBg: "#FFE4E6",
+  warning: "#D97706",
+  warningBg: "#FEF3C7",
+  info: "#0284C7",
+  infoBg: "#E0F2FE",
 };
 
 export function ScreenContainer({
@@ -93,7 +94,7 @@ export function MonthSelectorBar({
       </Pressable>
 
       <View style={styles.monthCenter}>
-        <Ionicons name="calendar-outline" size={16} color={COLORS.primary} />
+        <Ionicons name="calendar" size={15} color={COLORS.primary} />
         <Text style={styles.monthTitle}>{formatYearMonthLong(yearMonth)}</Text>
       </View>
 
@@ -229,6 +230,9 @@ export function BottomSheetModal({
         style={styles.modalBackdrop}
       >
         <View style={styles.sheet}>
+          <View style={styles.grabWrap}>
+            <View style={styles.grabHandle} />
+          </View>
           <View style={styles.sheetHeader}>
             <Text style={styles.sheetTitle}>{title}</Text>
             <Pressable
@@ -263,31 +267,41 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     padding: 16,
-    paddingBottom: 36,
+    paddingBottom: 38,
     gap: 14,
   },
   card: {
     backgroundColor: COLORS.card,
-    borderRadius: 16,
+    borderRadius: 20,
     padding: 16,
     borderWidth: 1,
     borderColor: COLORS.border,
+    shadowColor: "#0F172A",
+    shadowOpacity: 0.04,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 2,
   },
   monthBar: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     backgroundColor: COLORS.card,
-    borderRadius: 14,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: COLORS.border,
     paddingHorizontal: 6,
     paddingVertical: 4,
+    shadowColor: "#0F172A",
+    shadowOpacity: 0.03,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 1,
   },
   monthCenter: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    gap: 7,
   },
   monthRight: {
     flexDirection: "row",
@@ -296,7 +310,7 @@ const styles = StyleSheet.create({
   },
   monthTitle: {
     fontSize: 15,
-    fontWeight: "700",
+    fontWeight: "800",
     color: COLORS.text,
   },
   iconHitBox: {
@@ -304,53 +318,60 @@ const styles = StyleSheet.create({
     minHeight: 44,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 10,
+    borderRadius: 12,
   },
   todayChip: {
     backgroundColor: COLORS.primaryLight,
     paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: 8,
+    borderRadius: 999,
   },
   todayChipText: {
-    fontSize: 12,
-    fontWeight: "700",
+    fontSize: 11,
+    fontWeight: "800",
     color: COLORS.primary,
   },
   badge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
     borderRadius: 999,
     alignSelf: "flex-start",
   },
   badgeText: {
     fontSize: 11,
-    fontWeight: "700",
+    fontWeight: "800",
   },
   btnBase: {
-    minHeight: 48,
-    borderRadius: 12,
+    minHeight: 50,
+    borderRadius: 15,
     paddingHorizontal: 16,
     alignItems: "center",
     justifyContent: "center",
   },
   btnPrimary: {
     backgroundColor: COLORS.primary,
+    shadowColor: COLORS.primaryDark,
+    shadowOpacity: 0.16,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 3,
   },
   btnOutline: {
     backgroundColor: COLORS.card,
-    borderWidth: 1,
+    borderWidth: 1.2,
     borderColor: COLORS.border,
   },
   btnDanger: {
     backgroundColor: COLORS.expenseBg,
+    borderWidth: 1,
+    borderColor: "#fecdd3",
   },
   btnText: {
     fontSize: 14,
-    fontWeight: "700",
+    fontWeight: "800",
   },
   pressed: {
-    opacity: 0.78,
+    opacity: 0.8,
   },
   disabled: {
     opacity: 0.5,
@@ -358,31 +379,41 @@ const styles = StyleSheet.create({
   modalBackdrop: {
     flex: 1,
     justifyContent: "flex-end",
-    backgroundColor: "rgba(15, 23, 42, 0.5)",
+    backgroundColor: "rgba(15, 23, 42, 0.52)",
   },
   sheet: {
     backgroundColor: COLORS.card,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
     maxHeight: "90%",
+  },
+  grabWrap: {
+    alignItems: "center",
+    paddingTop: 10,
+  },
+  grabHandle: {
+    width: 42,
+    height: 4,
+    borderRadius: 999,
+    backgroundColor: "#cbd5e1",
   },
   sheetHeader: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 18,
-    paddingVertical: 12,
+    paddingVertical: 10,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
   },
   sheetTitle: {
     fontSize: 17,
-    fontWeight: "700",
+    fontWeight: "800",
     color: COLORS.text,
   },
   sheetBody: {
     padding: 18,
-    paddingBottom: 36,
+    paddingBottom: 38,
     gap: 14,
   },
 });

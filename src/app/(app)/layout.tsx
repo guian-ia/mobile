@@ -15,14 +15,20 @@ export default async function AuthenticatedLayout({
     redirect("/login");
   }
 
-  const settings = await prisma.userSettings.findUnique({
-    where: { userId: user.userId },
-    select: { onboardingCompleted: true },
-  });
+  const [settings, pendingUsersCount] = await Promise.all([
+    prisma.userSettings.findUnique({
+      where: { userId: user.userId },
+      select: { onboardingCompleted: true },
+    }),
+    user.role === "SUPER_ADMIN"
+      ? prisma.user.count({ where: { status: "PENDING" } })
+      : Promise.resolve(0),
+  ]);
 
   return (
     <AppShell
-      user={{ name: user.name, email: user.email }}
+      user={{ name: user.name, email: user.email, role: user.role }}
+      pendingUsersCount={pendingUsersCount}
       onboardingCompleted={settings?.onboardingCompleted ?? true}
     >
       {children}

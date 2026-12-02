@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { saveLocalTransaction, updateLocalSettings } from "../../src/db/local-db";
 import { useFinance } from "../../src/context/FinanceContext";
 import {
@@ -28,7 +29,10 @@ export default function ReservaMobileScreen() {
     categories,
     paymentMethods,
     refreshData,
+    hideValues,
   } = useFinance();
+
+  const money = (value: number) => (hideValues ? "R$ •••••" : formatBRL(value));
 
   const [moveType, setMoveType] = useState<"SAVE" | "WITHDRAW" | null>(null);
   const [amount, setAmount] = useState("");
@@ -88,24 +92,30 @@ export default function ReservaMobileScreen() {
 
   return (
     <ScreenContainer>
-      <Text style={styles.screenTitle}>Reserva de Emergência</Text>
+      <View>
+        <Text style={styles.screenTitle}>Reserva de Emergência</Text>
+        <Text style={styles.screenSub}>Segurança financeira baseada nos últimos 3 meses</Text>
+      </View>
+
       <MonthSelectorBar yearMonth={yearMonth} onChange={setYearMonth} />
 
       {/* Hero */}
       <View style={styles.hero}>
-        <Text style={styles.heroSub}>
-          Saldo Acumulado até {formatYearMonthSlash(yearMonth)}
-        </Text>
-        <Text style={styles.heroBal}>{formatBRL(emergencyFund.currentBalance)}</Text>
+        <View style={styles.heroTop}>
+          <Text style={styles.heroSub}>
+            Saldo Acumulado • {formatYearMonthSlash(yearMonth)}
+          </Text>
+          <Ionicons name="shield-checkmark" size={20} color="#6ee7b7" />
+        </View>
+        <Text style={styles.heroBal}>{money(emergencyFund.currentBalance)}</Text>
         <Text style={styles.heroFormula}>
-          Inicial {formatBRL(emergencyFund.initialBalance)} + Guardar{" "}
-          {formatBRL(emergencyFund.totalSaved)} − Retirar{" "}
-          {formatBRL(emergencyFund.totalWithdrawn)}
+          Inicial {money(emergencyFund.initialBalance)} + Aportes{" "}
+          {money(emergencyFund.totalSaved)} − Resgates {money(emergencyFund.totalWithdrawn)}
         </Text>
 
         <View style={styles.progressSection}>
           <View style={styles.rowBetween}>
-            <Text style={styles.progressText}>Meta: {formatBRL(emergencyFund.idealTarget)}</Text>
+            <Text style={styles.progressText}>Meta: {money(emergencyFund.idealTarget)}</Text>
             <Text style={styles.progressText}>{formatPctBR(emergencyFund.achievedPct)}</Text>
           </View>
           <View style={styles.track}>
@@ -132,7 +142,7 @@ export default function ReservaMobileScreen() {
       <View style={styles.grid2}>
         <Card style={styles.flex1}>
           <Text style={styles.lbl}>Despesa Média (3m)</Text>
-          <Text style={styles.val}>{formatBRL(emergencyFund.avgMonthlyExpenseLast3)}</Text>
+          <Text style={styles.val}>{money(emergencyFund.avgMonthlyExpenseLast3)}</Text>
         </Card>
         <Card style={styles.flex1}>
           <Text style={styles.lbl}>Cobertura Atual</Text>
@@ -146,7 +156,7 @@ export default function ReservaMobileScreen() {
         <Card style={styles.flex1}>
           <Text style={styles.lbl}>Valor Faltante</Text>
           <Text style={[styles.val, { color: COLORS.expense }]}>
-            {formatBRL(emergencyFund.missingAmount)}
+            {money(emergencyFund.missingAmount)}
           </Text>
         </Card>
         <Card style={styles.flex1}>
@@ -193,7 +203,7 @@ export default function ReservaMobileScreen() {
                 ]}
               >
                 {m.categoryType === "SAVE" ? "+" : "-"}
-                {formatBRL(m.amount)}
+                {money(m.amount)}
               </Text>
             </View>
           ))
@@ -249,25 +259,37 @@ export default function ReservaMobileScreen() {
 
 const styles = StyleSheet.create({
   screenTitle: { fontSize: 22, fontWeight: "800", color: COLORS.text },
+  screenSub: { fontSize: 12, color: COLORS.muted, marginTop: 1 },
   hero: {
     backgroundColor: COLORS.primaryDark,
-    borderRadius: 20,
-    padding: 18,
+    borderRadius: 24,
+    padding: 20,
+    shadowColor: "#042F2E",
+    shadowOpacity: 0.2,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 5 },
+    elevation: 5,
   },
-  heroSub: { fontSize: 12, color: "#99f6e4", fontWeight: "600" },
-  heroBal: { fontSize: 32, fontWeight: "800", color: "#fff", marginTop: 4 },
+  heroTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  heroSub: { fontSize: 12, color: "#a7f3d0", fontWeight: "700" },
+  heroBal: { fontSize: 34, fontWeight: "800", color: "#fff", marginTop: 6 },
   heroFormula: { fontSize: 11, color: "#ccfbf1", marginTop: 4 },
-  progressSection: { marginTop: 14, gap: 6 },
+  progressSection: { marginTop: 16, gap: 6 },
   rowBetween: { flexDirection: "row", justifyContent: "space-between" },
   progressText: { fontSize: 12, fontWeight: "700", color: "#fff" },
-  track: { height: 9, backgroundColor: "rgba(255,255,255,0.2)", borderRadius: 999, overflow: "hidden" },
+  track: {
+    height: 10,
+    backgroundColor: "rgba(255,255,255,0.2)",
+    borderRadius: 999,
+    overflow: "hidden",
+  },
   fill: { height: "100%", backgroundColor: "#34d399", borderRadius: 999 },
   actionRow: { flexDirection: "row", gap: 10 },
   grid2: { flexDirection: "row", gap: 12 },
   flex1: { flex: 1 },
-  lbl: { fontSize: 11, color: COLORS.muted, fontWeight: "600" },
+  lbl: { fontSize: 11, color: COLORS.muted, fontWeight: "700" },
   val: { fontSize: 17, fontWeight: "800", color: COLORS.text, marginTop: 3 },
-  secTitle: { fontSize: 16, fontWeight: "700", color: COLORS.text, marginBottom: 8 },
+  secTitle: { fontSize: 16, fontWeight: "800", color: COLORS.text, marginBottom: 8 },
   muted: { fontSize: 12, color: COLORS.muted },
   movRow: {
     flexDirection: "row",
@@ -278,7 +300,7 @@ const styles = StyleSheet.create({
     borderTopColor: "#f1f5f9",
   },
   movTop: { flexDirection: "row", alignItems: "center", gap: 8 },
-  movDesc: { fontSize: 14, fontWeight: "600", color: COLORS.text },
+  movDesc: { fontSize: 14, fontWeight: "700", color: COLORS.text },
   movAmt: { fontSize: 15, fontWeight: "800" },
   label: { fontSize: 13, fontWeight: "700", color: COLORS.text },
   input: {

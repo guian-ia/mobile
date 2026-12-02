@@ -17,7 +17,20 @@ import { BUDGET_MODE_LABELS } from "../../src/lib/types";
 
 export default function DashboardMobileScreen() {
   const router = useRouter();
-  const { user, yearMonth, setYearMonth, dashboard, refreshData } = useFinance();
+  const {
+    user,
+    yearMonth,
+    setYearMonth,
+    dashboard,
+    refreshData,
+    hideValues,
+    toggleHideValues,
+    pendingUsersCount,
+    syncing,
+    syncWithCloud,
+  } = useFinance();
+
+  const money = (value: number) => (hideValues ? "R$ •••••" : formatBRL(value));
 
   if (!dashboard || !user) {
     return (
@@ -28,6 +41,8 @@ export default function DashboardMobileScreen() {
   }
 
   const { summary, natureComparison, categories, alerts, creditCardInvoices } = dashboard;
+  const firstName = user.name.split(" ")[0];
+  const isSuperAdmin = user.role === "SUPER_ADMIN";
 
   async function handleClearDemo() {
     if (!user) return;
@@ -37,35 +52,186 @@ export default function DashboardMobileScreen() {
 
   return (
     <ScreenContainer>
-      {/* Header */}
+      {/* Top Fintech Greeting Header */}
       <View style={styles.headerRow}>
         <View style={styles.headerLeft}>
-          <Text style={styles.greeting}>Olá, {user.name.split(" ")[0]}</Text>
-          <Text style={styles.subGreeting}>
-            {BUDGET_MODE_LABELS[dashboard.budgetMode]} • Renda base{" "}
-            {formatBRL(dashboard.effectiveIncome)}
-          </Text>
+          <View style={styles.avatar}>
+            <Text style={styles.avatarText}>{user.name.slice(0, 2).toUpperCase()}</Text>
+          </View>
+          <View style={styles.headerMeta}>
+            <View style={styles.nameRow}>
+              <Text style={styles.greeting} numberOfLines={1}>
+                Olá, {firstName}
+              </Text>
+              {isSuperAdmin ? (
+                <View style={styles.adminPill}>
+                  <Text style={styles.adminPillText}>ADMIN</Text>
+                </View>
+              ) : null}
+            </View>
+            <Text style={styles.subGreeting} numberOfLines={1}>
+              {BUDGET_MODE_LABELS[dashboard.budgetMode]} • Renda {money(dashboard.effectiveIncome)}
+            </Text>
+          </View>
         </View>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => router.push("/(tabs)/lancamentos")}
-          style={({ pressed }) => [styles.quickAddBtn, pressed ? { opacity: 0.8 } : null]}
-        >
-          <Ionicons name="add" size={20} color="#fff" />
-          <Text style={styles.quickAddText}>Lançar</Text>
-        </Pressable>
+
+        <View style={styles.headerActions}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={hideValues ? "Mostrar valores" : "Ocultar valores"}
+            onPress={toggleHideValues}
+            style={({ pressed }) => [styles.circleBtn, pressed ? { opacity: 0.7 } : null]}
+          >
+            <Ionicons
+              name={hideValues ? "eye-off-outline" : "eye-outline"}
+              size={20}
+              color={COLORS.text}
+            />
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Sincronizar"
+            onPress={() => syncWithCloud()}
+            disabled={syncing}
+            style={({ pressed }) => [
+              styles.circleBtn,
+              syncing ? { opacity: 0.5 } : null,
+              pressed ? { opacity: 0.7 } : null,
+            ]}
+          >
+            <Ionicons name="sync-outline" size={20} color={COLORS.primary} />
+          </Pressable>
+        </View>
       </View>
 
+      {/* SuperAdmin Pending Approvals Banner */}
+      {isSuperAdmin && pendingUsersCount > 0 ? (
+        <Pressable
+          onPress={() => router.push("/admin")}
+          style={({ pressed }) => [styles.adminBanner, pressed ? { opacity: 0.85 } : null]}
+        >
+          <View style={styles.adminBannerIcon}>
+            <Ionicons name="shield-checkmark" size={20} color="#92400e" />
+          </View>
+          <View style={styles.flex1}>
+            <Text style={styles.adminBannerTitle}>
+              {pendingUsersCount}{" "}
+              {pendingUsersCount === 1
+                ? "cadastro aguardando aprovação"
+                : "cadastros aguardando aprovação"}
+            </Text>
+            <Text style={styles.adminBannerSub}>Toque aqui para liberar ou recusar acessos</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color="#92400e" />
+        </Pressable>
+      ) : null}
+
       <MonthSelectorBar yearMonth={yearMonth} onChange={setYearMonth} />
+
+      {/* Fintech Hero Balance Card */}
+      <View style={styles.heroCard}>
+        <View style={styles.heroDecor} />
+        <View style={styles.heroTopRow}>
+          <Text style={styles.heroLabel}>Saldo Livre Após Reserva</Text>
+          <View style={styles.monthTag}>
+            <Text style={styles.monthTagText}>{formatYearMonthSlash(yearMonth)}</Text>
+          </View>
+        </View>
+        <Text
+          style={[
+            styles.heroValue,
+            summary.balanceAfterReserve < 0 ? { color: "#fda4af" } : null,
+          ]}
+        >
+          {money(summary.balanceAfterReserve)}
+        </Text>
+
+        <View style={styles.heroStatsRow}>
+          <View style={styles.heroStatPill}>
+            <View style={styles.heroStatHead}>
+              <Ionicons name="arrow-up-circle" size={14} color="#6ee7b7" />
+              <Text style={styles.heroStatLabel}>Receitas</Text>
+            </View>
+            <Text style={styles.heroStatIncome} numberOfLines={1}>
+              {money(summary.totalIncome)}
+            </Text>
+          </View>
+
+          <View style={styles.heroStatPill}>
+            <View style={styles.heroStatHead}>
+              <Ionicons name="arrow-down-circle" size={14} color="#fda4af" />
+              <Text style={styles.heroStatLabel}>Despesas</Text>
+            </View>
+            <Text style={styles.heroStatExpense} numberOfLines={1}>
+              {money(summary.totalExpense)}
+            </Text>
+          </View>
+
+          <View style={styles.heroStatPill}>
+            <View style={styles.heroStatHead}>
+              <Ionicons name="shield-checkmark" size={14} color="#7dd3fc" />
+              <Text style={styles.heroStatLabel}>Aportes</Text>
+            </View>
+            <Text style={styles.heroStatSave} numberOfLines={1}>
+              {money(summary.totalSaved)}
+            </Text>
+          </View>
+        </View>
+      </View>
+
+      {/* Tactile Quick Actions Row */}
+      <View style={styles.quickRow}>
+        {[
+          {
+            label: "Lançar",
+            icon: "add-circle" as const,
+            bg: COLORS.primaryLight,
+            fg: COLORS.primary,
+            onPress: () => router.push("/(tabs)/lancamentos"),
+          },
+          {
+            label: "Cartões",
+            icon: "card" as const,
+            bg: "#eef2ff",
+            fg: "#4338ca",
+            onPress: () => router.push("/(tabs)/cartoes"),
+          },
+          {
+            label: "Reserva",
+            icon: "shield-checkmark" as const,
+            bg: "#ecfeff",
+            fg: "#0e7490",
+            onPress: () => router.push("/(tabs)/reserva"),
+          },
+          {
+            label: "Metas",
+            icon: "options" as const,
+            bg: "#fef3c7",
+            fg: "#b45309",
+            onPress: () => router.push("/metas"),
+          },
+        ].map((action) => (
+          <Pressable
+            key={action.label}
+            onPress={action.onPress}
+            style={({ pressed }) => [styles.quickItem, pressed ? { opacity: 0.75 } : null]}
+          >
+            <View style={[styles.quickCircle, { backgroundColor: action.bg }]}>
+              <Ionicons name={action.icon} size={22} color={action.fg} />
+            </View>
+            <Text style={styles.quickLabel}>{action.label}</Text>
+          </Pressable>
+        ))}
+      </View>
 
       {/* RN03 Demo Banner */}
       {dashboard.hasDemoDataActive ? (
         <View style={styles.demoBanner}>
+          <Ionicons name="sparkles" size={18} color={COLORS.warning} />
           <View style={styles.demoTextWrap}>
             <Text style={styles.demoTitle}>Modo demonstração ativo</Text>
             <Text style={styles.demoDesc}>
-              Ao registrar um gasto real ou tocar em limpar, os exemplos deixam de entrar nos
-              cálculos.
+              Ao lançar seus dados reais ou limpar, os exemplos saem automaticamente.
             </Text>
           </View>
           <Pressable onPress={handleClearDemo} style={styles.clearDemoBtn}>
@@ -78,7 +244,7 @@ export default function DashboardMobileScreen() {
       {alerts.length > 0 ? (
         <View style={styles.alertBanner}>
           <View style={styles.alertTitleRow}>
-            <Ionicons name="warning" size={18} color={COLORS.warning} />
+            <Ionicons name="warning" size={18} color={COLORS.expense} />
             <Text style={styles.alertTitle}>
               {alerts.length}{" "}
               {alerts.length === 1
@@ -88,37 +254,24 @@ export default function DashboardMobileScreen() {
           </View>
           {alerts.map((a) => (
             <Text key={a.categoryId} style={styles.alertItem}>
-              • {a.categoryName}: {formatPctBR(a.consumedPct)} ({formatBRL(a.realizedAmount)} de{" "}
-              {formatBRL(a.targetAmount)})
+              • {a.categoryName}: {formatPctBR(a.consumedPct)} ({money(a.realizedAmount)} de{" "}
+              {money(a.targetAmount)})
             </Text>
           ))}
         </View>
       ) : null}
 
-      {/* Hero Balance Card */}
-      <View style={styles.heroCard}>
-        <Text style={styles.heroLabel}>Saldo Após a Reserva</Text>
-        <Text style={styles.heroValue}>{formatBRL(summary.balanceAfterReserve)}</Text>
-        <View style={styles.heroStatsRow}>
-          <View style={styles.heroStat}>
-            <Text style={styles.heroStatLabel}>Receitas</Text>
-            <Text style={styles.heroStatIncome}>{formatBRL(summary.totalIncome)}</Text>
-          </View>
-          <View style={styles.heroStat}>
-            <Text style={styles.heroStatLabel}>Despesas</Text>
-            <Text style={styles.heroStatExpense}>{formatBRL(summary.totalExpense)}</Text>
-          </View>
-          <View style={styles.heroStat}>
-            <Text style={styles.heroStatLabel}>Aportes</Text>
-            <Text style={styles.heroStatSave}>{formatBRL(summary.totalSaved)}</Text>
-          </View>
-        </View>
-      </View>
-
       {/* Secondary KPIs */}
       <View style={styles.kpiRow}>
         <Card style={styles.kpiHalf}>
-          <Text style={styles.kpiLabel}>% Renda Poupada</Text>
+          <View style={styles.kpiIconRow}>
+            <Text style={styles.kpiLabel}>% Poupado</Text>
+            <Ionicons
+              name={summary.savingsRateDeltaPts >= 0 ? "trending-up" : "trending-down"}
+              size={16}
+              color={summary.savingsRateDeltaPts >= 0 ? COLORS.income : COLORS.warning}
+            />
+          </View>
           <Text style={styles.kpiBig}>{formatPctBR(summary.savingsRatePct)}</Text>
           <Text style={styles.kpiSub}>
             {summary.savingsRateDeltaPts >= 0 ? "+" : ""}
@@ -126,7 +279,10 @@ export default function DashboardMobileScreen() {
           </Text>
         </Card>
         <Card style={styles.kpiHalf}>
-          <Text style={styles.kpiLabel}>Limite Disponível</Text>
+          <View style={styles.kpiIconRow}>
+            <Text style={styles.kpiLabel}>Disponível</Text>
+            <Ionicons name="wallet-outline" size={16} color={COLORS.primary} />
+          </View>
           <Text
             style={[
               styles.kpiBig,
@@ -135,9 +291,9 @@ export default function DashboardMobileScreen() {
               },
             ]}
           >
-            {formatBRL(summary.remainingBudgetToSpend)}
+            {money(summary.remainingBudgetToSpend)}
           </Text>
-          <Text style={styles.kpiSub}>Meta: {formatBRL(summary.totalExpenseBudget)}</Text>
+          <Text style={styles.kpiSub}>Teto: {money(summary.totalExpenseBudget)}</Text>
         </Card>
       </View>
 
@@ -159,7 +315,14 @@ export default function DashboardMobileScreen() {
             <View key={row.label} style={styles.natureBlock}>
               <View style={styles.natureTop}>
                 <Text style={styles.natureName}>{row.label}</Text>
-                <Text style={styles.naturePct}>{formatPctBR(row.item.pct)}</Text>
+                <Text
+                  style={[
+                    styles.naturePct,
+                    row.item.pct > 100 ? { color: COLORS.expense } : null,
+                  ]}
+                >
+                  {formatPctBR(row.item.pct)}
+                </Text>
               </View>
               <View style={styles.progressTrack}>
                 <View
@@ -173,7 +336,7 @@ export default function DashboardMobileScreen() {
                 />
               </View>
               <Text style={styles.natureSub}>
-                Realizado {formatBRL(row.item.realized)} • Meta {formatBRL(row.item.target)}
+                Realizado {money(row.item.realized)} • Meta {money(row.item.target)}
               </Text>
             </View>
           );
@@ -193,13 +356,18 @@ export default function DashboardMobileScreen() {
           </View>
           {creditCardInvoices.map((inv) => (
             <View key={inv.paymentMethodId} style={styles.invoiceRow}>
-              <View>
-                <Text style={styles.invoiceName}>{inv.cardName}</Text>
-                <Text style={styles.invoiceSub}>
-                  Vence {formatDateBR(inv.dueDate)} • {inv.itemsCount} item(ns)
-                </Text>
+              <View style={styles.invoiceLeft}>
+                <View style={styles.invoiceIcon}>
+                  <Ionicons name="card" size={16} color={COLORS.primary} />
+                </View>
+                <View>
+                  <Text style={styles.invoiceName}>{inv.cardName}</Text>
+                  <Text style={styles.invoiceSub}>
+                    Vence {formatDateBR(inv.dueDate)} • {inv.itemsCount} item(ns)
+                  </Text>
+                </View>
               </View>
-              <Text style={styles.invoiceAmount}>{formatBRL(inv.totalAmount)}</Text>
+              <Text style={styles.invoiceAmount}>{money(inv.totalAmount)}</Text>
             </View>
           ))}
         </Card>
@@ -209,7 +377,7 @@ export default function DashboardMobileScreen() {
       <Card>
         <Text style={styles.sectionTitle}>Metas por Categoria</Text>
         <Text style={styles.sectionSub}>
-          Limite de alerta configurado em {formatPctBR(dashboard.warningThresholdPct)}
+          Alerta automático a partir de {formatPctBR(dashboard.warningThresholdPct)}
         </Text>
 
         <View style={styles.catList}>
@@ -243,10 +411,10 @@ export default function DashboardMobileScreen() {
 
                 <View style={styles.catBottom}>
                   <Text style={styles.catMetaText}>
-                    {formatBRL(cat.realizedAmount)} / {formatBRL(cat.targetAmount)}
+                    {money(cat.realizedAmount)} / {money(cat.targetAmount)}
                   </Text>
                   <Text style={styles.catMetaText}>
-                    Média 3m: {formatBRL(cat.avgLast3Months)}
+                    Média 3m: {money(cat.avgLast3Months)}
                   </Text>
                 </View>
               </View>
@@ -264,53 +432,234 @@ const styles = StyleSheet.create({
     marginTop: 40,
     color: COLORS.muted,
   },
+  flex1: { flex: 1 },
   headerRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 10,
   },
   headerLeft: {
     flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 11,
+  },
+  avatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 15,
+    backgroundColor: COLORS.primaryDark,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  avatarText: {
+    color: "#6ee7b7",
+    fontSize: 15,
+    fontWeight: "800",
+  },
+  headerMeta: {
+    flex: 1,
+  },
+  nameRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
   },
   greeting: {
-    fontSize: 22,
+    fontSize: 19,
     fontWeight: "800",
     color: COLORS.text,
+  },
+  adminPill: {
+    backgroundColor: "#fef3c7",
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  adminPillText: {
+    fontSize: 9,
+    fontWeight: "800",
+    color: "#92400e",
   },
   subGreeting: {
     fontSize: 12,
     color: COLORS.muted,
-    marginTop: 2,
+    marginTop: 1,
   },
-  quickAddBtn: {
+  headerActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  circleBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    backgroundColor: COLORS.card,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  adminBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: "#FEF3C7",
+    borderRadius: 18,
+    padding: 13,
+    borderWidth: 1,
+    borderColor: "#FCD34D",
+  },
+  adminBannerIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: "#FDE68A",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  adminBannerTitle: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: "#78350F",
+  },
+  adminBannerSub: {
+    fontSize: 11,
+    color: "#92400E",
+    marginTop: 1,
+  },
+  heroCard: {
+    backgroundColor: COLORS.primaryDark,
+    borderRadius: 26,
+    padding: 20,
+    overflow: "hidden",
+    shadowColor: "#042F2E",
+    shadowOpacity: 0.22,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 6,
+  },
+  heroDecor: {
+    position: "absolute",
+    top: -40,
+    right: -40,
+    width: 140,
+    height: 140,
+    borderRadius: 70,
+    backgroundColor: "rgba(52,211,153,0.12)",
+  },
+  heroTopRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  heroLabel: {
+    fontSize: 12,
+    color: "#a7f3d0",
+    fontWeight: "700",
+    letterSpacing: 0.2,
+  },
+  monthTag: {
+    backgroundColor: "rgba(255,255,255,0.12)",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  monthTagText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#ecfdf5",
+  },
+  heroValue: {
+    fontSize: 34,
+    fontWeight: "800",
+    color: "#ffffff",
+    marginTop: 6,
+    letterSpacing: -0.6,
+  },
+  heroStatsRow: {
+    flexDirection: "row",
+    gap: 8,
+    marginTop: 18,
+  },
+  heroStatPill: {
+    flex: 1,
+    backgroundColor: "rgba(255,255,255,0.09)",
+    borderRadius: 14,
+    padding: 10,
+    gap: 4,
+  },
+  heroStatHead: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: COLORS.primary,
-    minHeight: 44,
-    paddingHorizontal: 14,
-    borderRadius: 12,
   },
-  quickAddText: {
-    color: "#fff",
+  heroStatLabel: {
+    fontSize: 10,
+    fontWeight: "600",
+    color: "#d1fae5",
+  },
+  heroStatIncome: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: "#86efac",
+  },
+  heroStatExpense: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: "#fda4af",
+  },
+  heroStatSave: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: "#7dd3fc",
+  },
+  quickRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    gap: 10,
+  },
+  quickItem: {
+    flex: 1,
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: COLORS.card,
+    borderRadius: 18,
+    paddingVertical: 12,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  quickCircle: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  quickLabel: {
+    fontSize: 11,
     fontWeight: "700",
-    fontSize: 13,
+    color: COLORS.text,
   },
   demoBanner: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
     backgroundColor: COLORS.warningBg,
-    borderRadius: 14,
+    borderRadius: 16,
     padding: 12,
+    borderWidth: 1,
+    borderColor: "#fde68a",
   },
   demoTextWrap: {
     flex: 1,
   },
   demoTitle: {
     fontSize: 13,
-    fontWeight: "700",
-    color: COLORS.warning,
+    fontWeight: "800",
+    color: "#92400e",
   },
   demoDesc: {
     fontSize: 11,
@@ -320,19 +669,19 @@ const styles = StyleSheet.create({
   clearDemoBtn: {
     backgroundColor: "#fff",
     paddingHorizontal: 12,
-    minHeight: 38,
+    minHeight: 36,
     justifyContent: "center",
     borderRadius: 10,
   },
   clearDemoText: {
     fontSize: 12,
-    fontWeight: "700",
+    fontWeight: "800",
     color: COLORS.warning,
   },
   alertBanner: {
     backgroundColor: "#fff1f2",
-    borderRadius: 14,
-    padding: 12,
+    borderRadius: 16,
+    padding: 13,
     borderWidth: 1,
     borderColor: "#fecdd3",
     gap: 4,
@@ -344,58 +693,12 @@ const styles = StyleSheet.create({
   },
   alertTitle: {
     fontSize: 13,
-    fontWeight: "700",
+    fontWeight: "800",
     color: COLORS.text,
   },
   alertItem: {
     fontSize: 12,
     color: COLORS.expense,
-  },
-  heroCard: {
-    backgroundColor: COLORS.primaryDark,
-    borderRadius: 20,
-    padding: 18,
-  },
-  heroLabel: {
-    fontSize: 12,
-    color: "#99f6e4",
-    fontWeight: "600",
-  },
-  heroValue: {
-    fontSize: 30,
-    fontWeight: "800",
-    color: "#ffffff",
-    marginTop: 4,
-  },
-  heroStatsRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginTop: 16,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: "rgba(255,255,255,0.15)",
-  },
-  heroStat: {
-    gap: 2,
-  },
-  heroStatLabel: {
-    fontSize: 11,
-    color: "#ccfbf1",
-  },
-  heroStatIncome: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: "#86efac",
-  },
-  heroStatExpense: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: "#fda4af",
-  },
-  heroStatSave: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: "#7dd3fc",
   },
   kpiRow: {
     flexDirection: "row",
@@ -403,12 +706,17 @@ const styles = StyleSheet.create({
   },
   kpiHalf: {
     flex: 1,
-    gap: 4,
+    gap: 5,
+  },
+  kpiIconRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
   kpiLabel: {
     fontSize: 12,
     color: COLORS.muted,
-    fontWeight: "600",
+    fontWeight: "700",
   },
   kpiBig: {
     fontSize: 19,
@@ -427,7 +735,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 16,
-    fontWeight: "700",
+    fontWeight: "800",
     color: COLORS.text,
   },
   sectionSub: {
@@ -443,7 +751,7 @@ const styles = StyleSheet.create({
   },
   natureBlock: {
     marginTop: 10,
-    gap: 5,
+    gap: 6,
   },
   natureTop: {
     flexDirection: "row",
@@ -451,12 +759,12 @@ const styles = StyleSheet.create({
   },
   natureName: {
     fontSize: 13,
-    fontWeight: "600",
+    fontWeight: "700",
     color: COLORS.text,
   },
   naturePct: {
     fontSize: 13,
-    fontWeight: "700",
+    fontWeight: "800",
     color: COLORS.text,
   },
   natureSub: {
@@ -465,7 +773,7 @@ const styles = StyleSheet.create({
   },
   progressTrack: {
     height: 8,
-    backgroundColor: "#e2e8f0",
+    backgroundColor: "#E2E8F0",
     borderRadius: 999,
     overflow: "hidden",
   },
@@ -481,6 +789,19 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: "#f1f5f9",
   },
+  invoiceLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  invoiceIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: COLORS.primaryLight,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   invoiceName: {
     fontSize: 14,
     fontWeight: "700",
@@ -489,7 +810,7 @@ const styles = StyleSheet.create({
   invoiceSub: {
     fontSize: 11,
     color: COLORS.muted,
-    marginTop: 2,
+    marginTop: 1,
   },
   invoiceAmount: {
     fontSize: 15,
