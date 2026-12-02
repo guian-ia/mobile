@@ -1,0 +1,79 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "mobile/**"
+      - ".github/workflows/build-android-apk.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Setup Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install mobile dependencies
+        run: npm install --legacy-peer-deps
+
+      - name: Generate Android native project (Expo Prebuild)
+        env:
+          EXPO_NO_METRO_WORKSPACE_ROOT: "1"
+          EXPO_PUBLIC_API_URL: "https://controle-financeiro-pro-iota.vercel.app"
+        run: npx expo prebuild --platform android --clean --no-install
+
+      - name: Build Release APK
+        env:
+          EXPO_NO_METRO_WORKSPACE_ROOT: "1"
+          EXPO_PUBLIC_API_URL: "https://controle-financeiro-pro-iota.vercel.app"
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Prepare APK file
+        run: |
+          mkdir -p out-apk
+          cp android/app/build/outputs/apk/release/app-release.apk out-apk/ControleFinanceiroPro.apk
+          ls -lh out-apk/ControleFinanceiroPro.apk
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ControleFinanceiroPro-APK
+          path: mobile/out-apk/ControleFinanceiroPro.apk
+          retention-days: 30
+
+      - name: Publish Direct Download Release (latest-apk)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest-apk
+          name: Controle Financeiro Pro (Android APK)
+          body: |
+            Instalador **Android (.APK)** gerado automaticamente a partir da branch `main`.
+            Conectado por padrão à API online: `https://controle-financeiro-pro-iota.vercel.app` (e funciona 100% offline com SQLite local).
+          files: mobile/out-apk/ControleFinanceiroPro.apk
+          make_latest: true
