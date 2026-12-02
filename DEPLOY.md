@@ -17,23 +17,26 @@ git push -u origin main
 
 ---
 
-## Parte 2 — Colocar a Versão Web Online na Vercel + Banco PostgreSQL Gratuito (3 minutos)
+## Parte 2 — Colocar a Versão Web Online na Vercel + Supabase (PostgreSQL Gratuito)
 
-1. Acesse [vercel.com](https://vercel.com) e entre com sua conta do **GitHub**.
-2. Clique em **Add New → Project** e selecione o repositório `controle-financeiro-pro`.
-   - Deixe o **Root Directory** na raiz (`.`) — a Vercel já detecta automaticamente o `vercel.json` e o `scripts/vercel-build.mjs`.
-3. Antes (ou logo após) o deploy, conecte um banco **PostgreSQL gratuito** (sem cartão de crédito):
-   - Na Vercel, abra a aba **Storage → Create Database → Neon (Serverless Postgres)** (ou crie grátis em [neon.tech](https://neon.tech) / [supabase.com](https://supabase.com) e copie a Connection String).
-   - Ao criar pela aba Storage da Vercel, a variável `DATABASE_URL` é preenchida automaticamente!
-4. Em **Settings → Environment Variables**, adicione as 2 chaves de segurança (pode usar qualquer texto aleatório com 32+ caracteres):
+1. Acesse [vercel.com/new](https://vercel.com/new) e importe o repositório `guian-ia/mobile` (mantenha o **Root Directory** em `.`).
+2. Conecte o **Supabase** (escolha **uma** das duas formas abaixo):
+   - **Forma A — Mais rápida (1 clique direto na Vercel)**:
+     1. No projeto da Vercel, abra **Storage → Create Database → Supabase** (plano gratuito).
+     2. A integração injeta automaticamente `POSTGRES_PRISMA_URL` e `POSTGRES_URL_NON_POOLING` (nosso script já reconhece automaticamente!).
+   - **Forma B — Usando um projeto já criado em [supabase.com](https://supabase.com)**:
+     1. No painel do Supabase, clique em **Connect** (topo da tela) → aba **ORMs → Prisma** (ou **Connection String**).
+     2. Em **Vercel → Settings → Environment Variables**, adicione:
+        - `DATABASE_URL` = URL do **Transaction pooler** (porta `6543`, terminando com `?pgbouncer=true`)
+        - `DIRECT_URL` = URL do **Session pooler** (porta `5432`)
+3. Em **Settings → Environment Variables** na Vercel, adicione também as 2 chaves de autenticação (qualquer texto aleatório com 32+ caracteres):
    - `JWT_SECRET` = `gere-uma-chave-secreta-aleatoria-com-32-caracteres`
    - `JWT_REFRESH_SECRET` = `gere-outra-chave-secreta-aleatoria-com-32-caracteres`
-   - *(Se não usou a integração automática Neon na Vercel, adicione também `DATABASE_URL` com a URL `postgresql://...` do Neon ou Supabase).*
-5. Clique em **Deploy** (ou **Redeploy**).
-   - O script `scripts/vercel-build.mjs` detecta automaticamente `postgresql://`, gera o Prisma Client para PostgreSQL, cria todas as tabelas no banco (`prisma db push`) e publica o site!
-6. Teste se o banco conectou acessando:
+4. Clique em **Deploy** (ou **Redeploy**).
+   - O script `scripts/vercel-build.mjs` detecta o Supabase PostgreSQL automaticamente, gera o Prisma Client, cria todas as tabelas no banco (`prisma db push`) e publica o site!
+5. Teste se o Supabase conectou acessando:
    - `https://SEU-APP.vercel.app/api/health` → deve responder `{"status":"ok","database":"connected"}`.
-7. **Pronto!** Envie `https://SEU-APP.vercel.app` para as pessoas testarem:
+6. **Pronto!** Envie `https://SEU-APP.vercel.app` para as pessoas testarem:
    - Cada pessoa cria sua própria conta isolada (com opção de carregar dados de exemplo para testar em 1 clique).
    - No celular (Android ou iPhone), elas podem tocar em **"Adicionar à tela inicial"** e usar como aplicativo (PWA).
 
