@@ -30,7 +30,11 @@ function run(cmd) {
 if (isPostgres) {
   console.log("Detectado PostgreSQL (Supabase / produção). Preparando Prisma PostgreSQL...");
   run("npx prisma generate --schema=prisma/schema.postgresql.prisma");
-  run("npx prisma db push --schema=prisma/schema.postgresql.prisma --skip-generate");
+  if (process.env.SKIP_DB_PUSH !== "true") {
+    run("npx prisma db push --schema=prisma/schema.postgresql.prisma --skip-generate");
+  } else {
+    console.log("SKIP_DB_PUSH=true: pulando prisma db push (tabelas já aplicadas no Supabase).");
+  }
 } else {
   console.log("Detectado banco SQLite local. Preparando Prisma SQLite...");
   run("npx prisma generate --schema=prisma/schema.prisma");
