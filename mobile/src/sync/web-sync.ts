@@ -17,7 +17,7 @@ export interface WebConnectionState {
 }
 
 const DEFAULT_WEB_URL =
-  process.env.EXPO_PUBLIC_API_URL?.trim() || "https://seu-app.vercel.app";
+  process.env.EXPO_PUBLIC_API_URL?.trim() || "https://controle-financeiro-pro-iota.vercel.app";
 
 export async function getWebConnectionState(): Promise<WebConnectionState> {
   const [url, token, email] = await Promise.all([
