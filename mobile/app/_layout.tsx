@@ -5,6 +5,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { FinanceProvider, useFinance } from "../src/context/FinanceContext";
 import { OnboardingSheet } from "../src/components/OnboardingModal";
+import { UpdateBanner } from "../src/components/UpdateBanner";
 import { COLORS } from "../src/components/ui";
 
 function RootNavigator() {
@@ -51,6 +52,7 @@ function RootNavigator() {
         <Stack.Screen name="arquivos" options={{ title: "Importar / Exportar" }} />
         <Stack.Screen name="sincronizar" options={{ title: "Sincronizar com Nuvem" }} />
       </Stack>
+      <UpdateBanner />
       <OnboardingSheet />
     </>
   );

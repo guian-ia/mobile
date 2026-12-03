@@ -14,7 +14,8 @@
     "db:push:pg": "prisma db push --schema=prisma/schema.postgresql.prisma",
     "db:generate": "prisma generate",
     "db:seed": "tsx prisma/seed.ts",
-    "db:studio": "prisma studio"
+    "db:studio": "prisma studio",
+    "ota:publish": "node scripts/publish-ota.mjs"
   },
   "dependencies": {
     "@prisma/client": "^6.10.0",

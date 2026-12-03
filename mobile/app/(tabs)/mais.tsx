@@ -1,8 +1,11 @@
-import React from "react";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import React, { useState } from "react";
+import { Alert, Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
+import Constants from "expo-constants";
+import * as Updates from "expo-updates";
 import { Ionicons } from "@expo/vector-icons";
 import { useFinance } from "../../src/context/FinanceContext";
+import { checkForUpdatesManually } from "../../src/components/UpdateBanner";
 import { Card, COLORS, PrimaryButton, ScreenContainer } from "../../src/components/ui";
 
 const MENU_ITEMS = [
@@ -67,7 +70,36 @@ const MENU_ITEMS = [
 export default function MaisMobileScreen() {
   const router = useRouter();
   const { user, logout, pendingUsersCount, syncing, syncWithCloud } = useFinance();
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
   const isSuperAdmin = user?.role === "SUPER_ADMIN";
+  const appVersion = Constants.expoConfig?.version || "1.0.0";
+  const shortUpdateId = Updates.updateId ? Updates.updateId.slice(0, 8) : "embutida";
+
+  async function handleCheckUpdate() {
+    setCheckingUpdate(true);
+    try {
+      const res = await checkForUpdatesManually();
+      if (res.status === "updated") {
+        Alert.alert("Atualização Pronta!", res.message, [
+          { text: "Depois", style: "cancel" },
+          {
+            text: "Reiniciar e Aplicar",
+            onPress: () => Updates.reloadAsync().catch(() => {}),
+          },
+        ]);
+      } else if (res.status === "native_required" && res.downloadUrl) {
+        const url = res.downloadUrl;
+        Alert.alert("Nova Versão Disponível", res.message, [
+          { text: "Agora não", style: "cancel" },
+          { text: "Baixar APK", onPress: () => Linking.openURL(url).catch(() => {}) },
+        ]);
+      } else {
+        Alert.alert("Atualizações", res.message);
+      }
+    } finally {
+      setCheckingUpdate(false);
+    }
+  }
 
   return (
     <ScreenContainer>
@@ -154,6 +186,25 @@ export default function MaisMobileScreen() {
           </Pressable>
         ))}
       </View>
+
+      <Pressable
+        disabled={checkingUpdate}
+        onPress={handleCheckUpdate}
+        style={({ pressed }) => [styles.menuRow, pressed ? { opacity: 0.78 } : null]}
+      >
+        <View style={[styles.iconWrap, { backgroundColor: "#ECFDF5" }]}>
+          <Ionicons name="sparkles-outline" size={21} color={COLORS.primary} />
+        </View>
+        <View style={styles.flex1}>
+          <Text style={styles.menuTitle}>
+            {checkingUpdate ? "Verificando atualizações..." : "Atualização Automática do App"}
+          </Text>
+          <Text style={styles.menuSub}>
+            Versão v{appVersion} • Build OTA: {shortUpdateId} (Toque para checar)
+          </Text>
+        </View>
+        <Ionicons name="refresh" size={18} color={COLORS.primary} />
+      </Pressable>
 
       <Card style={styles.privacyCard}>
         <Ionicons name="lock-closed" size={16} color={COLORS.primary} />

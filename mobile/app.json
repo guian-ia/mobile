@@ -3,6 +3,7 @@
     "name": "Controle Financeiro Pro",
     "slug": "controle-financeiro-pro",
     "version": "1.0.0",
+    "runtimeVersion": "1.0.0",
     "platforms": [
       "ios",
       "android",
@@ -16,6 +17,12 @@
       "image": "./assets/icon.png",
       "resizeMode": "contain",
       "backgroundColor": "#0f766e"
+    },
+    "updates": {
+      "enabled": true,
+      "url": "https://controle-financeiro-pro-iota.vercel.app/api/expo-updates",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
     },
     "ios": {
       "supportsTablet": true,
